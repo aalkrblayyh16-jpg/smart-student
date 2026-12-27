@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الطالب الذكي</title>
+<style>
+:root{--bg:#f1f3f6;--card:#fff;--ink:#1d2733;--main:#1f4e79;--acc:#f2b705}
+@media(prefers-color-scheme:dark){:root{--bg:#10151c;--card:#1b232e;--ink:#e8edf3}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:640px;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,sans-serif}
+header{background:linear-gradient(135deg,#1f4e79,#2b7a9e);color:#fff;padding:22px 18px;border-radius:0 0 26px 26px;border-bottom:5px solid var(--acc);font-size:24px;font-weight:800}
+header small{display:block;font-size:14px;font-weight:400;opacity:.85}
+nav{padding:12px 10px}
+nav:empty{padding:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 10px 20px}
+button{border:0;border-radius:8px;padding:9px 14px;background:var(--main);color:#fff;font:inherit;cursor:pointer}
+.tile{background:var(--card);color:var(--ink);border-radius:20px;padding:20px 8px;font-weight:700;border-bottom:4px solid var(--c);box-shadow:0 2px 8px #0001}
+.tile i{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 8px;border-radius:18px;background:var(--c);font-style:normal;font-size:32px}
+main{padding:0 10px 20px}
+form{display:grid;gap:8px;margin-bottom:12px}
+input,select{width:100%;padding:11px;border-radius:8px;border:1px solid #8886;background:var(--card);color:var(--ink);font:inherit}
+.row{background:var(--card);border-radius:14px;border-right:5px solid var(--acc);padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+#clock{font-size:64px;text-align:center;font-variant-numeric:tabular-nums}
+.center{display:flex;gap:8px;justify-content:center}
+</style>
+</head>
+<body>
+<header>🎓 الطالب الذكي<small>الأول المهني، قسم الكهرباء</small></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script>
+const days=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس"];
+const subs=["الطبيعيات","التدريب العملي","العلوم الصناعية","الرسم الصناعي","الحاسوب","الإسلامية","العربي","الرياضيات","الإنكليزي"];
+const tabs={
+ lessons:{title:"الجدول",fields:[["day","اليوم",days],["name","المادة",subs],["time","الوقت","time"]],
+  show:x=>`${x.day} ${x.time}: ${x.name}`,sort:(a,b)=>days.indexOf(a.day)-days.indexOf(b.day)||a.time.localeCompare(b.time)},
+ tasks:{title:"الواجبات",fields:[["name","الواجب أو الامتحان"],["date","الموعد","date"]],
+  show:x=>{const n=Math.round((new Date(x.date+"T00:00")-new Date().setHours(0,0,0,0))/864e5);
+   return `${x.name}: ${n<0?"انتهى الموعد":n==0?"اليوم":"الأيام المتبقية "+n}`},sort:(a,b)=>a.date.localeCompare(b.date)},
+ grades:{title:"الدرجات",fields:[["name","المادة",subs],["theory","الدرجة من 100","number"],["work","درجة العملي إن وجدت","number"]],
+  show:x=>`${x.name}: ${x.theory}`+(x.work?`، عملي ${x.work}`:"")},
+ cards:{title:"المراجعة",fields:[["sub","المادة",subs],["name","السؤال"],["answer","الجواب"]],show:x=>`${x.sub}: ${x.name}`}
+};
+let data={},pick="",tab="home",left=1500,timer=null;
+try{data=JSON.parse(localStorage.getItem("student"))||{}}catch{}
+if(!data.elec){
+ data.cards=(data.cards||[]).concat([
+  ["ما نص قانون أوم؟","الفولتية = التيار × المقاومة"],
+  ["ما وحدة قياس المقاومة؟","الأوم"],
+  ["ما قانون القدرة في التيار المستمر؟","القدرة = الفولتية × التيار"],
+  ["كيف يربط الأميتر؟","على التوالي مع الحمل"],
+  ["كيف يربط الفولتميتر؟","على التوازي مع الحمل"],
+  ["ما وظيفة الفيوز؟","قطع الدائرة عند زيادة التيار"],
+  ["ما وظيفة المحولة؟","رفع أو خفض الفولتية المتناوبة"],
+  ["ما أول خطوة قبل صيانة دائرة؟","فصل التغذية والتأكد بجهاز الفحص من عدم وجود فولتية"]
+ ].map(([name,answer])=>({name,answer})));
+ data.elec=true;
+}
+if(!data.first){
+ (data.cards||[]).forEach(x=>x.sub||="العلوم الصناعية");
+ const q={
+ "الطبيعيات":["ما وحدة قياس القوة؟|النيوتن","ما قانون السرعة المتوسطة؟|المسافة ÷ الزمن"],
+ "التدريب العملي":["بماذا تُعرّى نهاية السلك؟|بقاشطة الأسلاك","ماذا تفعل قبل العمل على دائرة؟|أفصل التغذية وأتأكد بجهاز الفحص"],
+ "الرسم الصناعي":["على ماذا يدل الخط المتقطع؟|على الحافات المخفية","ما معنى مقياس الرسم 1:2؟|الرسم بنصف الأبعاد الحقيقية"],
+ "الحاسوب":["ما وظيفة المعالج؟|تنفيذ التعليمات ومعالجة البيانات","هل تبقى بيانات RAM بعد إطفاء الحاسوب؟|لا، تُفقد"],
+ "الإسلامية":["كم عدد أركان الإسلام؟|خمسة","كم عدد الصلوات المفروضة في اليوم؟|خمس"],
+ "العربي":["ما أقسام الكلام؟|اسم وفعل وحرف","ما حكم الفاعل في الإعراب؟|مرفوع"],
+ "الرياضيات":["حل المعادلة 2س + 4 = 10|س = 3","ما نص نظرية فيثاغورس؟|مربع الوتر = مجموع مربعي الضلعين القائمين"],
+ "الإنكليزي":["What is the past of \"go\"?|went","ما معنى كلمة voltage؟|الفولتية"]
+ };
+ data.cards=(data.cards||[]).concat(Object.entries(q).flatMap(([sub,l])=>l.map(t=>{const [name,answer]=t.split("|");return {sub,name,answer}})));
+ data.first=true;
+}
+const save=()=>{try{localStorage.setItem("student",JSON.stringify(data))}catch{alert("تعذر حفظ البيانات")}};
+const $=id=>document.getElementById(id);
+function el(tag,text,props){const e=document.createElement(tag);e.textContent=text||"";Object.assign(e,props);return e}
+const clock=()=>String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
+
+function draw(){
+ const icons={lessons:["📅","الجدول","#cfe3ff"],tasks:["📝","الواجبات","#ffe0c2"],grades:["📊","الدرجات","#d5f2d0"],cards:["📚","المراجعة","#ead9ff"],calc:["⚡","حاسبة أوم","#fff0a8"],timer:["⏱️","المؤقت","#ffd3da"]};
+ const nav=$("nav"),main=$("main");nav.replaceChildren();main.replaceChildren();
+ main.className="";
+ if(tab=="home"){
+  main.className="grid";
+  for(const [k,[icon,label,color]] of Object.entries(icons)){
+   const tile=el("button","",{className:"tile",onclick:()=>{tab=k;draw()}});
+   tile.style.setProperty("--c",color);
+   tile.append(el("i",icon,{ariaHidden:"true"}),label);main.append(tile);
+  }
+  return;
+ }
+ nav.append(el("button","→ الرئيسية",{onclick:()=>{tab="home";draw()}}));
+ main.append(el("h2",icons[tab][0]+" "+icons[tab][1]));
+ if(tab=="timer")return drawTimer(main);
+ if(tab=="calc")return drawCalc(main);
+ const t=tabs[tab],list=data[tab]||=[],form=el("form");
+ for(const [key,label,type] of t.fields){
+  let input;
+  if(Array.isArray(type)){input=el("select");type.forEach(d=>input.append(el("option",d)))}
+  else input=el("input","",{type:type||"text",placeholder:label,required:key!="work"});
+  if(type=="number")Object.assign(input,{min:0,max:100});
+  input.name=key;input.ariaLabel=label;
+  if(type=="date"||type=="time")form.append(el("label",label));
+  form.append(input);
+ }
+ form.append(el("button","إضافة"));
+ form.onsubmit=e=>{e.preventDefault();list.push(Object.fromEntries(new FormData(form)));save();draw()};
+ main.append(form);
+ if(tab=="grades"&&list.length){
+  const avg=list.reduce((s,x)=>s+(x.work?(+x.theory+ +x.work)/2:+x.theory),0)/list.length;
+  main.append(el("h3","المعدل التقريبي: "+avg.toFixed(1)));
+ }
+ if(!list.length)main.append(el("p","لا توجد بيانات بعد. أضف أول عنصر."));
+ if(tab=="cards"){
+  const f=el("select","",{ariaLabel:"عرض مادة"});
+  f.append(el("option","كل المواد",{value:""}),...subs.map(n=>el("option",n)));
+  f.value=pick;f.onchange=()=>{pick=f.value;draw()};main.append(f,el("p",""));
+ }
+ [...list].filter(x=>tab!="cards"||!pick||x.sub==pick).sort(t.sort||(()=>0)).forEach(x=>{
+  const row=el("div","",{className:"row"}),text=el("span",t.show(x)),actions=el("span");
+  if(tab=="cards")actions.append(el("button","الجواب",{onclick:()=>{text.textContent=x.name+" ← "+x.answer}})," ");
+  actions.append(el("button","حذف",{onclick:()=>{if(confirm("حذف هذا العنصر؟")){list.splice(list.indexOf(x),1);save();draw()}}}));
+  row.append(text,actions);main.append(row);
+ });
+}
+function drawCalc(main){
+ const form=el("form"),out=el("h3");
+ const field=label=>{const i=el("input","",{type:"number",step:"any",min:0,placeholder:label,ariaLabel:label});form.append(i);return i};
+ const v=field("الفولتية (فولت)"),c=field("التيار (أمبير)"),r=field("المقاومة (أوم)");
+ form.append(el("button","احسب"));
+ form.onsubmit=e=>{e.preventDefault();
+  if([v,c,r].filter(i=>i.value!=="").length!=2){out.textContent="أدخل قيمتين فقط واترك الثالثة فارغة.";return}
+  let V=+v.value,I=+c.value,R=+r.value;
+  if(v.value==="")V=I*R;else if(c.value==="")I=V/R;else R=V/I;
+  if(![V,I,R].every(Number.isFinite)){out.textContent="لا يمكن القسمة على صفر.";return}
+  const f=n=>+n.toFixed(3);
+  out.textContent=`الفولتية ${f(V)} فولت، التيار ${f(I)} أمبير، المقاومة ${f(R)} أوم، القدرة ${f(V*I)} واط`;
+ };
+ main.append(form,out);
+}
+function drawTimer(main){
+ const bar=el("div","",{className:"center"});
+ const set=m=>{clearInterval(timer);timer=null;left=m*60;draw()};
+ bar.append(
+  el("button",timer?"إيقاف":"ابدأ",{onclick:()=>{
+   if(timer){clearInterval(timer);timer=null}
+   else{if(!left)left=1500;const end=Date.now()+left*1000;
+    timer=setInterval(()=>{left=Math.max(0,Math.round((end-Date.now())/1000));
+     if($("clock"))$("clock").textContent=clock();
+     if(!left){clearInterval(timer);timer=null;alert("انتهى الوقت");draw()}},500)}
+   draw()}}),
+  el("button","مذاكرة 25",{onclick:()=>set(25)}),
+  el("button","استراحة 5",{onclick:()=>set(5)}));
+ main.append(el("div",clock(),{id:"clock"}),bar);
+}
+draw();
+</script>
+</body>
+</html>
